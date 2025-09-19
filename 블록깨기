@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>네온 벽돌깨기</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Turret+Road:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Turret Road', 'Malgun Gothic', sans-serif; background: #0d0d1a; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; color: #f0f0f0; overflow: hidden; }
+        .container { position: relative; text-align: center; }
+        canvas { background-color: rgba(0, 0, 0, 0.2); border-radius: 12px; box-shadow: 0 0 5px #0ff, 0 0 15px #0ff, 0 0 30px #0ff, 0 0 50px #f0f; border: 2px solid #0ff; cursor: pointer; }
+        h1 { color: #fff; font-weight: 500; letter-spacing: 4px; margin-bottom: 10px; text-shadow: 0 0 5px #0ff, 0 0 10px #0ff; }
+        .ui-button { background-color: rgba(0, 255, 255, 0.1); border: 1px solid #0ff; border-radius: 8px; color: #0ff; padding: 5px 15px; font-family: 'Turret Road', sans-serif; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 0 3px #0ff, 0 0 8px #0ff; transition: all 0.2s ease; margin: 0 5px; }
+        .ui-button:hover { background-color: rgba(0, 255, 255, 0.3); color: #fff; }
+        .game-control-btn { position: absolute; z-index: 10; }
+        #skipTurnBtn { 
+            bottom: 20px; 
+            left: calc(50% + 250px);
+            background-color: rgba(255, 0, 255, 0.1); 
+            border-color: #f0f; color: #f0f; 
+            box-shadow: 0 0 3px #f0f, 0 0 8px #f0f; 
+        }
+        #skipTurnBtn:hover { background-color: rgba(255, 0, 255, 0.3); color: #fff; }
+        .hidden { display: none !important; }
+        .modal { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(13, 13, 26, 0.9); border-radius: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; z-index: 20; }
+        .modal h2 { font-size: 50px; font-weight: 700; color: #0ff; text-shadow: 0 0 15px #0ff; margin-bottom: 10px; }
+        .modal p { font-size: 24px; color: #fff; text-shadow: 0 0 10px #fff; margin: 10px 0; }
+        #scoreSubmit, #scoreList { width: 80%; }
+        #initialsInput { width: 100px; height: 40px; font-size: 24px; text-align: center; background-color: rgba(0,0,0,0.3); border: 2px solid #f0f; color: #fff; border-radius: 5px; margin: 10px 0; font-family: 'Turret Road'; text-transform: uppercase; }
+        #rankingList { list-style: none; padding: 0; margin-top: 10px; font-size: 22px; }
+        #rankingList li { display: flex; justify-content: space-between; padding: 5px 10px; margin: 2px 0; border-radius: 5px; }
+        #rankingList li.current { background-color: rgba(255, 0, 255, 0.3); box-shadow: 0 0 10px #f0f; }
+        #rankingList li .rank { width: 15%; text-align: left; }
+        #rankingList li .name { width: 55%; text-align: center; }
+        #rankingList li .score { width: 30%; text-align: right; }
+        #ranking-toggles .ui-button.active { background-color: rgba(0, 255, 255, 0.4); color: #fff; }
+        #ability-selection { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 100%; }
+        .ability-card { background-color: rgba(0, 255, 255, 0.1); border: 1px solid #0ff; border-radius: 8px; padding: 15px; margin: 10px; width: 80%; cursor: pointer; transition: all 0.2s ease; }
+        .ability-card:hover { background-color: rgba(0, 255, 255, 0.3); transform: scale(1.05); box-shadow: 0 0 15px #0ff; }
+        .ability-card h3 { margin: 0 0 5px 0; color: #0ff; }
+        .ability-card p { margin: 0; color: #f0f0f0; font-size: 14px;}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>NEON BRICK BREAKER</h1>
+        <div id="main-ui" class="hidden" style="margin-bottom: 10px;">
+            <button id="rankingBtn" class="ui-button">RANKING</button>
+            <button id="restartBtn" class="ui-button">RESTART</button>
+            <button id="pauseBtn" class="ui-button">PAUSE</button>
+        </div>
+        <canvas id="gameCanvas" width="480" height="700"></canvas>
+        <button id="skipTurnBtn" class="ui-button game-control-btn hidden">SKIP</button>
+        <div id="rankingModal" class="modal hidden">
+            <div id="ranking-toggles">
+                <button id="rankNormalBtn" class="ui-button active">NORMAL</button>
+                <button id="rankItemBtn" class="ui-button">ITEM</button>
+                <button id="rankRoguelikeBtn" class="ui-button">ROGUE-LIKE</button>
+            </div>
+            <div id="gameOverContent">
+                 <h2 id="modalTitle">GAME OVER</h2>
+                 <p>FINAL SCORE: <span id="finalScore">0</span></p>
+            </div>
+            <div id="scoreSubmit" class="hidden">
+                <p>NEW HIGH SCORE!</p>
+                <input type="text" id="initialsInput" maxlength="3" placeholder="AAA">
+                <button id="submitScoreBtn" class="ui-button">SUBMIT</button>
+            </div>
+            <div id="scoreList" class="hidden">
+                 <ol id="rankingList"></ol>
+            </div>
+            <div id="modal-buttons" style="margin-top: 20px;">
+                <button id="closeRankingBtn" class="ui-button">CLOSE</button>
+                <button id="restartFromRankingBtn" class="ui-button hidden">RESTART</button>
+                <button id="menuFromRankingBtn" class="ui-button hidden">MENU</button>
+            </div>
+        </div>
+        <div id="abilityModal" class="modal hidden">
+            <h2>B O S S C L E A R</h2>
+            <p>능력을 선택하세요!</p>
+            <div id="ability-selection"></div>
+        </div>
+    </div>
+
+    <script>
+        // ===== 전역 변수 및 상수 정의 ===== //
+        const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d');
+        const mainUI = document.getElementById('main-ui'), skipTurnBtn = document.getElementById('skipTurnBtn'), pauseBtn = document.getElementById('pauseBtn');
+        const rankingModal = document.getElementById('rankingModal'), rankingBtn = document.getElementById('rankingBtn'), restartBtn = document.getElementById('restartBtn');
+        const closeModalBtn = document.getElementById('closeRankingBtn'), restartFromRankingBtn = document.getElementById('restartFromRankingBtn'), menuFromRankingBtn = document.getElementById('menuFromRankingBtn');
+        const submitScoreBtn = document.getElementById('submitScoreBtn'), initialsInput = document.getElementById('initialsInput'), finalScoreSpan = document.getElementById('finalScore');
+        const scoreSubmitDiv = document.getElementById('scoreSubmit'), scoreListDiv = document.getElementById('scoreList'), rankingList = document.getElementById('rankingList');
+        const gameOverContent = document.getElementById('gameOverContent'), modalTitle = document.getElementById('modalTitle');
+        const abilityModal = document.getElementById('abilityModal'), abilitySelectionDiv = document.getElementById('ability-selection');
+
+        let appState = 'start', activeGameMode = null, activeCharacter = null, gameOver = false, turn = 0, ballCount = 1, isPaused = false;
+        let gameState = 'aiming'; // aiming, shooting, waiting, bossBattle, abilitySelect
+        let balls = [], launchPos = { x: 240, y: 670 }, launchAngle = -90, launchInterval = null;
+        let ballsAreLaunching = false, isAiming = false, aimEndPos = null;
+        let bricks = [], powerups = [], launchQueue = [], currentScore = 0;
+        let animations = [], isQuitting = false;
+        let currentRankingMode = 'normal';
+        let activeBossBattle = null;
+
+        const BRICK_COLS = 7, BRICK_GAP = 5;
+        const BRICK_WIDTH = (460 - (BRICK_COLS - 1) * BRICK_GAP) / BRICK_COLS, BRICK_HEIGHT = 45;
+        const normalModeBtnRect = { x: 120, y: 320, w: 240, h: 50 };
+        const itemModeBtnRect = { x: 120, y: 390, w: 240, h: 50 };
+        const roguelikeModeBtnRect = { x: 120, y: 460, w: 240, h: 50 };
+        const rankingMenuBtnRect = { x: 120, y: 530, w: 240, h: 50 };
+        const quitBtnRect = { x: 120, y: 420, w: 240, h: 50 };
+        const charBtnRects = [ { x: 120, y: 220, w: 240, h: 60 }, { x: 120, y: 300, w: 240, h: 60 }, { x: 120, y: 380, w: 240, h: 60 }, { x: 120, y: 460, w: 240, h: 60 }, ];
+        const BALL_TYPE_COLORS = { 'normal': '#fff', 'ice': '#a0ffff', 'fire': '#ff8000', 'poison': '#a0ffa0', 'stone': '#a9a9a9', 'bomb': '#ff4040' };
+        const BALL_SPEED = 8;
+
+        // ===== 핵심 게임 객체 클래스 정의 ===== //
+        class Ball {
+            constructor(x, y, r, c, s, a) { this.x=x;this.y=y;this.radius=r;this.color=c;this.speed=s;this.vx=s*Math.cos(a);this.vy=s*Math.sin(a); this.damage = 1; this.toRemove = false; }
+            draw() { ctx.save();ctx.beginPath();ctx.arc(this.x,this.y,this.radius,0,Math.PI*2);ctx.fillStyle=this.color;ctx.shadowColor=this.color;ctx.shadowBlur=15;ctx.fill();ctx.closePath();ctx.restore(); }
+            move(steps) { this.x += this.vx/steps; this.y += this.vy/steps; }
+            checkWallCollision() { if(this.x-this.radius<=0){this.vx=Math.abs(this.vx);} if(this.x+this.radius>=480){this.vx=-Math.abs(this.vx);} if(this.y-this.radius<=50){this.vy=Math.abs(this.vy);} }
+            onHit(brick) { }
+        }
+        class PowerUp {
+            constructor(x, y, text, col, row) { this.x = x; this.y = y; this.text = text; this.col = col; this.row = row; this.radius = 15; }
+            draw() { ctx.save(); ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2); ctx.fillStyle = this.color; ctx.shadowColor = this.color; ctx.shadowBlur = 15; ctx.fill(); ctx.closePath(); ctx.restore(); ctx.save(); ctx.fillStyle = '#0d0d1a'; ctx.font = `bold ${this.text.length > 1 ? 16 : 20}px "Turret Road"`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(this.text, this.x, this.y + 1); ctx.restore(); }
+            applyEffect() {}
+        }
+        class Brick {
+            constructor(r, c, h) { this.row=r;this.col=c;this.x=10+c*(BRICK_WIDTH+BRICK_GAP);this.y=60+r*(BRICK_HEIGHT+BRICK_GAP);this.width=BRICK_WIDTH;this.height=BRICK_HEIGHT;this.health=h;this.status = new Set(); this.statusTimers = new Map(); this.poisonStacks = 0; }
+            draw() {
+                let fillColor, strokeColor;
+                if (this.status.has('steel')) {
+                    fillColor = '#B0B0B0'; strokeColor = '#E0E0E0';
+                } else {
+                    const healthRatio = this.health / (turn || 1);
+                    if (healthRatio <= 0.2) fillColor = '#ffff00';
+                    else if (healthRatio <= 0.6) fillColor = '#ff8000';
+                    else fillColor = '#333344';
+                    if (this.status.has('frozen')) strokeColor = '#a0ffff';
+                    else if (this.status.has('poisoned')) strokeColor = '#a0ffa0';
+                    else strokeColor = fillColor;
+                }
+                ctx.save();
+                ctx.shadowColor = strokeColor; ctx.shadowBlur = 10; ctx.lineWidth = 2;
+                ctx.fillStyle = this.status.has('frozen') ? '#a0ffff' : fillColor;
+                ctx.strokeStyle = strokeColor;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                ctx.strokeRect(this.x, this.y, this.width, this.height);
+                if (this.status.has('steel')) {
+                    ctx.save(); ctx.beginPath(); ctx.rect(this.x, this.y, this.width, this.height); ctx.clip();
+                    ctx.beginPath(); const p=5; for(let i=-this.height; i<this.width; i+=p*2){ctx.moveTo(this.x+i,this.y); ctx.lineTo(this.x+i+this.height,this.y+this.height);}
+                    ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 2; ctx.stroke();
+                    ctx.restore();
+                }
+                ctx.restore();
+                if (this.status.has('poisoned')) { ctx.save(); const pulse=Math.sin(Date.now()/150)*0.15+0.2; ctx.globalAlpha=pulse; ctx.fillStyle='#a0ffa0'; ctx.fillRect(this.x, this.y, this.width, this.height); ctx.restore(); }
+                ctx.save();ctx.fillStyle='#0d0d1a';ctx.font='bold 20px "Turret Road"';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(this.health,this.x+this.width/2,this.y+this.height/2);ctx.restore();
+            }
+            hit(damage = 1, ball = null) { 
+                let actualDamage = this.status.has('frozen') ? damage * 2 : damage;
+                this.health-=actualDamage; 
+                animations.push(new DamageTextAnimation(this.x + this.width/2, this.y + this.height/2, Math.round(actualDamage)));
+                if(this.health < 0) this.health = 0; 
+                return this.health<=0; 
+            }
+            addStatus(newStatus, duration = null) { 
+                if (this.status.has('steel') && newStatus !== 'steel') return;
+                if (newStatus === 'steel') { this.status.clear(); this.statusTimers.clear(); } 
+                this.status.add(newStatus); 
+                if (duration) this.statusTimers.set(newStatus, duration); 
+            }
+            onTurnEnd() {}
+            onDeath() {}
+        }
+        class WaterBrick extends Brick {
+            constructor(r, c) { super(r, c, Infinity); this.status.add('water'); this.processedBalls = new Set(); }
+            draw() { ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#4d4dff'; ctx.strokeStyle = '#9999ff'; ctx.shadowColor = '#4d4dff'; ctx.shadowBlur = 15; ctx.lineWidth = 2; ctx.fillRect(this.x,this.y,this.width,this.height); ctx.strokeRect(this.x,this.y,this.width,this.height); ctx.restore(); }
+        }
+        class Animation {
+            constructor(duration) { this.startTime = Date.now(); this.duration = duration; this.toRemove = false; }
+            update() { if (Date.now() - this.startTime > this.duration) this.toRemove = true; }
+            draw() {}
+        }
+        class ExplosionAnimation extends Animation {
+            constructor(x, y) { super(400); this.x = x; this.y = y; this.maxRadius = 50; }
+            draw() { const p=(Date.now()-this.startTime)/this.duration; if(p>1)return; const r=this.maxRadius*p, a=1-p; ctx.save();ctx.beginPath();ctx.arc(this.x,this.y,r,0,Math.PI*2);ctx.strokeStyle=`rgba(255,64,64,${a})`;ctx.lineWidth=3;ctx.shadowColor='#ff4040';ctx.shadowBlur=15;ctx.stroke();ctx.restore(); }
+        }
+        class DamageTextAnimation extends Animation {
+            constructor(x, y, text, color = '#fff') { super(800); this.x = x; this.y = y; this.text = `-${text}`; this.color = color; }
+            draw() { const p=(Date.now()-this.startTime)/this.duration; if(p>1)return; const newY = this.y - 20 * p; const alpha = 1 - p; ctx.save(); ctx.font = 'bold 20px "Turret Road"'; ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`; ctx.shadowColor = this.color; ctx.shadowBlur = 5; ctx.textAlign = 'center'; ctx.fillText(this.text, this.x, newY); ctx.restore(); }
+        }
+        class LineExplosionAnimation extends Animation {
+            constructor(x, y, w, h, color) { super(300); this.x = x; this.y = y; this.w = w; this.h = h; this.color = color; }
+            draw() { const p=(Date.now()-this.startTime)/this.duration; if(p>1)return; const alpha=Math.sin(p*Math.PI); ctx.save();ctx.fillStyle=this.color;ctx.shadowColor=this.color;ctx.shadowBlur=20;ctx.globalAlpha=alpha;ctx.fillRect(this.x-this.w/2,this.y-this.h/2,this.w,this.h);ctx.restore(); }
+        }
+        class ScreenFlashAnimation extends Animation {
+            constructor(color) { super(500); this.color = color; }
+            draw() { const p=(Date.now()-this.startTime)/this.duration; if(p>1)return; const alpha=Math.sin(p*Math.PI); ctx.save();ctx.fillStyle=this.color;ctx.globalAlpha=alpha*0.5;ctx.fillRect(0,0,480,700);ctx.restore(); }
+        }
+        class CircleExplosionAnimation extends Animation {
+            constructor(x,y,maxRadius,color) { super(300); this.x=x;this.y=y;this.maxRadius=maxRadius;this.color=color; }
+            draw() { const p=(Date.now()-this.startTime)/this.duration; if(p>1)return; const r=this.maxRadius*p,a=1-p; ctx.save();ctx.beginPath();ctx.arc(this.x,this.y,r,0,Math.PI*2);ctx.fillStyle=`rgba(${parseInt(this.color.slice(1,3),16)},${parseInt(this.color.slice(3,5),16)},${parseInt(this.color.slice(5,7),16)},${a*0.5})`;ctx.shadowColor=this.color;ctx.shadowBlur=15;ctx.fill();ctx.restore();}
+        }
+
+        class IceBall extends Ball { constructor(x,y,s,a){super(x,y,6,BALL_TYPE_COLORS.ice,s,a);} onHit(b){if(Math.random()<0.3)b.addStatus('frozen',2);} draw(){super.draw();ctx.save();ctx.fillStyle='#0d0d1a';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('❄️',this.x,this.y+3);ctx.restore();} }
+        class FireBall extends Ball { constructor(x,y,s,a){super(x,y,6,BALL_TYPE_COLORS.fire,s,a);} onHit(cB){bricks.forEach(b=>{if(b!==cB&&Math.hypot(b.x-cB.x,b.y-cB.y)<BRICK_WIDTH*1.5)b.hit(1);});} draw(){super.draw();ctx.save();ctx.fillStyle='#0d0d1a';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🔥',this.x,this.y+3);ctx.restore();} }
+        class PoisonBall extends Ball { constructor(x,y,s,a){super(x,y,6,BALL_TYPE_COLORS.poison,s,a);} onHit(b){b.addStatus('poisoned');this.toRemove=true;const i=launchQueue.indexOf('poison');if(i>-1)launchQueue.splice(i,1);} draw(){super.draw();ctx.save();ctx.fillStyle='#0d0d1a';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('☠️',this.x,this.y+3);ctx.restore();} }
+        class StoneBall extends Ball { constructor(x,y,s,a){super(x,y,7,BALL_TYPE_COLORS.stone,s,a);this.damage=2;} draw(){super.draw();ctx.save();ctx.fillStyle='#0d0d1a';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🪨',this.x,this.y+3);ctx.restore();} }
+        class BombBall extends Ball { constructor(x,y,s,a){super(x,y,8,BALL_TYPE_COLORS.bomb,s,a);this.exploded=false;} onHit(b){if(!this.exploded){animations.push(new ExplosionAnimation(this.x,this.y));bricks.forEach(br=>br.hit(20));this.exploded=true;this.toRemove=true;const i=launchQueue.indexOf('bomb');if(i>-1)launchQueue.splice(i,1);}} draw(){super.draw();ctx.save();ctx.fillStyle='#0d0d1a';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('💣',this.x,this.y+3);ctx.restore();} }
+
+        class ActiveItem extends PowerUp {
+            constructor(x, y, text, col, row) { super(x, y, text, col, row); this.size = 30; }
+            draw() {
+                ctx.save(); ctx.fillStyle = this.color; ctx.strokeStyle = this.color; ctx.shadowColor = this.color; ctx.shadowBlur = 15; ctx.lineWidth = 2;
+                ctx.fillRect(this.x - this.size / 2, this.y - this.size / 2, this.size, this.size);
+                ctx.strokeRect(this.x - this.size / 2, this.y - this.size / 2, this.size, this.size);
+                ctx.restore();
+                ctx.save(); ctx.fillStyle = '#0d0d1a'; ctx.font = `bold 20px "Turret Road"`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(this.text, this.x, this.y + 1); ctx.restore();
+            }
+        }
+        class VerticalBombItem extends ActiveItem { constructor(x, y, col, row) { super(x, y, 'V', col, row); this.color = '#ff66ff';} applyEffect() { animations.push(new LineExplosionAnimation(this.x, 350, 5, 700, this.color)); bricks.forEach(b => { if (b.col === this.col) b.hit(20); }); } }
+        class HorizontalBombItem extends ActiveItem { constructor(x, y, col, row) { super(x, y, 'H', col, row); this.color = '#ff66ff';} applyEffect() { animations.push(new LineExplosionAnimation(240, this.y, 480, 5, this.color)); bricks.forEach(b => { if (b.row === this.row) b.hit(20); }); } }
+        class IceAgeItem extends ActiveItem { constructor(x, y, col, row) { super(x, y, '❄️', col, row); this.color = '#66ccff';} applyEffect() { animations.push(new ScreenFlashAnimation(this.color)); for(let i=bricks.length-1;i>=0;i--){const b=bricks[i];if(b instanceof WaterBrick){const newIceBrick=new Brick(b.row,b.col,30);newIceBrick.addStatus('frozen',2);bricks[i]=newIceBrick;}else if(!b.status.has('steel')){b.addStatus('frozen',2);}} } }
+        class PoisonFlaskItem extends ActiveItem { constructor(x, y, col, row) { super(x, y, '🧪', col, row); this.color = '#99ff66'; } applyEffect() { animations.push(new CircleExplosionAnimation(this.x, this.y, BRICK_WIDTH * 1.5, this.color)); bricks.forEach(b => { if (Math.hypot(b.x + BRICK_WIDTH/2 - this.x, b.y + BRICK_HEIGHT/2 - this.y) < BRICK_WIDTH * 1.6) { b.addStatus('poisoned'); } }); } }
+        const activeItemTypes = [VerticalBombItem, HorizontalBombItem, IceAgeItem, PoisonFlaskItem];
+        
+        class NormalBonus extends PowerUp { constructor(x,y,c,r){super(x,y,'+1',c,r);this.color='#00ff88';}applyEffect(){launchQueue.push('normal');}}
+        class DoubleBonus extends PowerUp { constructor(x,y,c,r){super(x,y,'+2',c,r);this.color='#00ff88';}applyEffect(){launchQueue.push('normal','normal');}}
+        class IceBonus extends PowerUp { constructor(x,y,c,r){super(x,y,'❄️',c,r);this.color='#a0ffff';}applyEffect(){launchQueue.push('ice');}}
+        class FireBonus extends PowerUp { constructor(x,y,c,r){super(x,y,'🔥',c,r);this.color='#ff8000';}applyEffect(){launchQueue.push('fire');}}
+        class PoisonBonus extends PowerUp { constructor(x,y,c,r){super(x,y,'☠️',c,r);this.color='#a0ffa0';}applyEffect(){launchQueue.push('poison');}}
+        class StoneBonus extends PowerUp { constructor(x,y,c,r){super(x,y,'🪨',c,r);this.color='#a9a9a9';}applyEffect(){launchQueue.push('stone');}}
+        class BombBonus extends PowerUp { constructor(x,y,c,r){super(x,y,'💣',c,r);this.color='#ff4040';}applyEffect(){launchQueue.push('bomb');}}
+        
+        class ItemFactory {
+            constructor(config) { this.items = config; this.totalWeight = config.reduce((sum, item) => sum + item.weight, 0); }
+            getRandomBonus() { let random = Math.random() * this.totalWeight; for (const item of this.items) { if (random < item.weight) return item.type; random -= item.weight; } }
+        }
+        
+        // ===== 보스 클래스 정의 (하위 클래스 포함) ===== //
+        function findEmptyCells(maxRow, blockWidth = 1, blockHeight = 1) {
+            const occupied = new Set();
+            bricks.forEach(b => {
+                const widthInCells = Math.round(b.width / BRICK_WIDTH);
+                const heightInCells = Math.round(b.height / BRICK_HEIGHT);
+                for(let r = 0; r < heightInCells; r++) { for (let c = 0; c < widthInCells; c++) { occupied.add(`${b.row + r},${b.col + c}`); } }
+            });
+            const empty = [];
+            for (let r = 0; r <= maxRow - blockHeight; r++) {
+                for (let c = 0; c <= BRICK_COLS - blockWidth; c++) {
+                    let isFree = true;
+                    for (let br = 0; br < blockHeight; br++) { for(let bc = 0; bc < blockWidth; bc++) { if(occupied.has(`${r + br},${c + bc}`)) { isFree = false; break; } } if(!isFree) break; }
+                    if (isFree) empty.push({row: r, col: c});
+                }
+            }
+            return empty;
+        }
+
+        class Boss extends Brick { constructor(r, c, h) { super(r, c, h); this.isBossComponent = true; } }
+        
+        class Goliath extends Boss {
+            constructor(r, c, h) {
+                super(r, c, h); this.width = BRICK_WIDTH*3+BRICK_GAP*2; this.x=10+2*(BRICK_WIDTH+BRICK_GAP); this.col=2; this.hitsTakenSinceAbility=0;
+            }
+            draw() {
+                super.draw();
+                const color = '#ff3366'; ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 20; ctx.lineWidth = 3;
+                ctx.fillStyle = '#440011'; ctx.strokeStyle = color;
+                ctx.fillRect(this.x, this.y, this.width, this.height); ctx.strokeRect(this.x, this.y, this.width, this.height);
+                ctx.beginPath(); ctx.arc(this.x + this.width / 2, this.y + this.height / 2, 10, 0, Math.PI * 2);
+                ctx.fillStyle = color; ctx.fill();
+                ctx.restore(); ctx.save();ctx.fillStyle='#fff';ctx.font='bold 22px "Turret Road"';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(this.health,this.x+this.width/2,this.y+this.height/2 + 2);ctx.restore();
+            }
+            hit(damage = 1) {
+                const isDead = super.hit(damage);
+                if (!isDead) { this.hitsTakenSinceAbility++; if (this.hitsTakenSinceAbility >= 5) { this.useAbility(); this.hitsTakenSinceAbility = 0; }}
+                return isDead;
+            }
+            useAbility() {
+                const minionPositions = [{row: this.row, col: this.col - 1}, {row: this.row, col: this.col + 3}];
+                minionPositions.forEach(p => { if (p.col >= 0 && p.col < BRICK_COLS && !bricks.some(b => b.row === p.row && b.col === p.col)) { bricks.push(new Brick(p.row, p.col, turn)); }});
+            }
+        }
+        class Guardian extends Boss {
+            constructor(r, c, h) {
+                super(r, c, turn * 2);
+                this.width = BRICK_WIDTH * 3 + BRICK_GAP * 2; this.height = BRICK_HEIGHT;
+                this.x = 10 + 2 * (BRICK_WIDTH + BRICK_GAP); this.y = 60 + 1 * (BRICK_HEIGHT + BRICK_GAP); 
+                this.row = 1; this.col = 2; 
+                this.addStatus('frozen', Infinity);
+                this.guards = [];
+                const topGuard = new Brick(this.row - 1, this.col, 999);
+                topGuard.width = this.width; topGuard.x = this.x; topGuard.addStatus('steel');
+                const bottomGuard = new Brick(this.row + 1, this.col, 999);
+                bottomGuard.width = this.width; bottomGuard.x = this.x; bottomGuard.addStatus('steel');
+                this.guards.push(topGuard, bottomGuard);
+                bricks.push(topGuard, bottomGuard);
+            }
+            onDeath() {
+                this.guards.forEach(g => {
+                    const index = bricks.indexOf(g);
+                    if(index > -1) bricks.splice(index, 1);
+                });
+            }
+        }
+        class Slime extends Boss {
+            constructor(r, c, h, size = 3) {
+                const healthFormula = size === 3 ? (turn * turn) + 1 : (size === 2 ? Math.floor(((turn*turn)+1)/2) : turn * 3);
+                super(r,c,healthFormula); 
+                this.isBossComponent = true; this.size = size;
+                this.width = BRICK_WIDTH*size + BRICK_GAP*(size-1);
+                this.height = BRICK_HEIGHT*size + BRICK_GAP*(size-1);
+                this.initialHealth = healthFormula;
+                this.x = 10 + c * (BRICK_WIDTH + BRICK_GAP);
+                this.y = 60 + r * (BRICK_HEIGHT + BRICK_GAP);
+            }
+             draw() {
+                const color = '#32CD32'; ctx.save();
+                ctx.shadowColor = color; ctx.shadowBlur = 20; ctx.lineWidth = 3;
+                ctx.fillStyle = color; ctx.strokeStyle = '#98FB98'; ctx.globalAlpha = 0.8;
+                ctx.beginPath(); ctx.rect(this.x, this.y, this.width, this.height); ctx.fill(); ctx.stroke();
+                ctx.restore(); 
+                this.drawHealth();
+                this.drawStatusEffects();
+             }
+            onDeath() {
+                if (this.size === 3) this.split(2, 2);
+                else if (this.size === 2) this.split(1, 3);
+            }
+            hit(damage=1, ball=null) {
+                const isDead = super.hit(damage, ball);
+                if (!isDead && this.health <= this.initialHealth / 2 && this.size === 3) { this.onDeath(); return true; }
+                return isDead;
+            }
+            split(newSize, count) {
+                for (let i = 0; i < count; i++) {
+                    const emptyCells = findEmptyCells(5, newSize, newSize);
+                    if (emptyCells.length > 0) {
+                        const pos = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                        bricks.push(new Slime(pos.row, pos.col, 0, newSize)); // Health is set in constructor
+                    }
+                }
+            }
+        }
+        class Necromancer extends Boss {
+             constructor(r, c, h) {
+                super(r, c, Math.floor(h / 2));
+                this.width = BRICK_WIDTH; this.height = BRICK_HEIGHT * 2 + BRICK_GAP;
+                this.x = 10 + c * (BRICK_WIDTH + BRICK_GAP);
+                this.isStationary = true;
+                this.turnsActive = 0;
+            }
+            draw() {
+                const color = '#8A2BE2';
+                ctx.save();
+                ctx.shadowColor = color; ctx.shadowBlur = 20; ctx.lineWidth = 3;
+                ctx.fillStyle = '#4B0082'; ctx.strokeStyle = color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                ctx.strokeRect(this.x, this.y, this.width, this.height);
+                ctx.beginPath();
+                ctx.arc(this.x + this.width / 2, this.y + this.height / 2, 8, 0, Math.PI * 2);
+                ctx.fillStyle = '#FF00FF'; ctx.fill();
+                ctx.restore();
+                ctx.save();ctx.fillStyle='#fff';ctx.font='bold 22px "Turret Road"';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(this.health,this.x+this.width/2,this.y+this.height/2 + 2);ctx.restore();
+             }
+            onTurnEnd() {
+                this.turnsActive++;
+                let spawnCount = 0;
+                if (this.turnsActive >= 20) spawnCount = BRICK_COLS * 4;
+                else if (this.turnsActive >= 15) spawnCount = 6;
+                else if (this.turnsActive >= 10) spawnCount = 5;
+                else if (this.turnsActive >= 5) spawnCount = 4;
+                else spawnCount = 3;
+
+                const emptyCells = findEmptyCells(4);
+                emptyCells.sort(() => 0.5 - Math.random()).slice(0, spawnCount).forEach(cell => {
+                    const newBrick = new Brick(cell.row, cell.col, turn);
+                    if(Math.random() < 0.5) newBrick.addStatus('steel');
+                    else newBrick.addStatus('frozen', 2);
+                    bricks.push(newBrick);
+                });
+            }
+        }
+        const bossFactory = new ItemFactory([ { type: Goliath, weight: 25 }, { type: Guardian, weight: 25 }, { type: Slime, weight: 25 }, { type: Necromancer, weight: 25 } ]);
+        
+        class BossBattle {
+            start() {
+                gameState = 'bossBattle';
+                bricks = [];
+                powerups = [];
+                const BossClass = bossFactory.getRandomBonus();
+                const spawnCol = Math.floor(Math.random() * (BRICK_COLS - 3)) + 1;
+                bricks.push(new BossClass(0, spawnCol, turn * 15));
+            }
+            endTurn() {
+                bricks.forEach(b => {
+                    if (b.onTurnEnd) b.onTurnEnd();
+                });
+            }
+            isOver() {
+                return !bricks.some(b => b.isBossComponent);
+            }
+        }
+        const specialBonusFactory = new ItemFactory([ { type: DoubleBonus, weight: 20 }, { type: PoisonBonus, weight: 15 }, { type: FireBonus, weight: 20 }, { type: BombBonus, weight: 10 }, { type: IceBonus, weight: 15 }, { type: StoneBonus, weight: 20 } ]);
+        class Character { 
+            constructor(name, description) { this.name = name; this.description = description; }
+            applyTurnStartEffect() {}
+        }
+        class Poisonmancer extends Character { 
+            constructor() { 
+                super('독술사', '독 보너스 확률 증가, 턴마다 독 공 1개 추가'); 
+                this.specialBonusFactory = new ItemFactory([ { type: PoisonBonus, weight: 50 }, { type: DoubleBonus, weight: 10 }, { type: FireBonus, weight: 10 }, { type: BombBonus, weight: 10 }, { type: IceBonus, weight: 10 }, { type: StoneBonus, weight: 10 } ]);
+            }
+            applyTurnStartEffect() { launchQueue.unshift('poison'); }
+        }
+        class Icemancer extends Character { 
+            constructor() { 
+                super('얼음술사', '얼음 보너스 확률 증가'); 
+                this.specialBonusFactory = new ItemFactory([ { type: IceBonus, weight: 40 }, { type: DoubleBonus, weight: 12 }, { type: FireBonus, weight: 12 }, { type: BombBonus, weight: 12 }, { type: PoisonBonus, weight: 12 }, { type: StoneBonus, weight: 12 } ]);
+            }
+        }
+        class Pyromancer extends Character { 
+            constructor() { 
+                super('화염술사', '화염 보너스 확률 증가'); 
+                this.specialBonusFactory = new ItemFactory([ { type: FireBonus, weight: 40 }, { type: DoubleBonus, weight: 12 }, { type: IceBonus, weight: 12 }, { type: BombBonus, weight: 12 }, { type: PoisonBonus, weight: 12 }, { type: StoneBonus, weight: 12 } ]);
+            }
+        }
+        class MartialArtist extends Character { 
+            constructor() { 
+                super('무술인', '더블, 돌 보너스만 등장'); 
+                this.specialBonusFactory = new ItemFactory([ { type: DoubleBonus, weight: 50 }, { type: StoneBonus, weight: 50 } ]);
+            }
+        }
+        const characters = [Poisonmancer, Icemancer, Pyromancer, MartialArtist];
+
+        class NormalMode { 
+            constructor() { this.modeName = 'normal'; }
+            generateNewRow(){let p; if(Math.random()<0.65){p=4+Math.floor(Math.random()*2);}else{p=Math.floor(Math.random()*2)+2;} const pos=[...Array(BRICK_COLS).keys()].sort(()=>0.5-Math.random()).slice(0,p);pos.forEach(c=>bricks.push(new Brick(0,c,turn)));const e=[...Array(BRICK_COLS).keys()].filter(c=>!pos.includes(c));if(e.length>0){const c=e[Math.floor(Math.random()*e.length)];powerups.push(new NormalBonus(10+c*(BRICK_WIDTH+BRICK_GAP)+BRICK_WIDTH/2,60+BRICK_HEIGHT/2,c,0));}} 
+        }
+        class ItemMode { 
+            constructor() { this.modeName = 'item'; }
+            generateNewRow() { 
+                const newBrickPositions = [];
+                if (turn > 50 && Math.random() < 0.5) {
+                    const specialCol = Math.floor(Math.random() * BRICK_COLS);
+                    if (Math.random() < 0.5) { bricks.push(new WaterBrick(0, specialCol)); } 
+                    else { const newBrick = new Brick(0, specialCol, turn); newBrick.addStatus('steel'); bricks.push(newBrick); }
+                    newBrickPositions.push(specialCol);
+                }
+                
+                let normalBrickCount;
+                if(Math.random() < 0.65) { normalBrickCount = 4 + Math.floor(Math.random()*2); }
+                else { normalBrickCount = Math.floor(Math.random() * 2) + 2; } 
+                
+                const availableCols = [...Array(BRICK_COLS).keys()].filter(c => !newBrickPositions.includes(c));
+                availableCols.sort(() => 0.5 - Math.random()).slice(0, normalBrickCount).forEach(c => { 
+                    bricks.push(new Brick(0, c, turn));
+                    newBrickPositions.push(c);
+                });
+                
+                const emptyCols = [...Array(BRICK_COLS).keys()].filter(c => !newBrickPositions.includes(c));
+                if(emptyCols.length > 0) {
+                    if (Math.random() < 0.04) {
+                        const c = emptyCols.splice(Math.floor(Math.random() * emptyCols.length), 1)[0];
+                        const RandomActiveItem = activeItemTypes[Math.floor(Math.random() * activeItemTypes.length)];
+                        powerups.push(new RandomActiveItem(10+c*(BRICK_WIDTH+BRICK_GAP)+BRICK_WIDTH/2,60+BRICK_HEIGHT/2,c,0));
+                    }
+                    if (emptyCols.length > 0) {
+                        const c = emptyCols[Math.floor(Math.random() * emptyCols.length)];
+                        let ChosenBonus;
+                        if(Math.random() < 0.80) { ChosenBonus = NormalBonus; }
+                        else { ChosenBonus = specialBonusFactory.getRandomBonus(); }
+                        powerups.push(new ChosenBonus(10+c*(BRICK_WIDTH+BRICK_GAP)+BRICK_WIDTH/2,60+BRICK_HEIGHT/2,c,0));
+                    }
+                }
+            } 
+        }
+        class RoguelikeMode extends ItemMode { 
+            constructor(character) { 
+                super(); 
+                this.modeName = 'roguelike'; 
+                this.character = character; 
+            }
+            generateNewRow() {
+                const newBrickPositions = [];
+                if (turn > 50 && Math.random() < 0.5) {
+                    const specialCol = Math.floor(Math.random() * BRICK_COLS);
+                    if (Math.random() < 0.5) { bricks.push(new WaterBrick(0, specialCol)); } 
+                    else { const newBrick = new Brick(0, specialCol, turn); newBrick.addStatus('steel'); bricks.push(newBrick); }
+                    newBrickPositions.push(specialCol);
+                }
+                
+                let normalBrickCount;
+                if(Math.random() < 0.65) { normalBrickCount = 4 + Math.floor(Math.random()*2); }
+                else { normalBrickCount = Math.floor(Math.random() * 2) + 2; } 
+                
+                const availableCols = [...Array(BRICK_COLS).keys()].filter(c => !newBrickPositions.includes(c));
+                availableCols.sort(() => 0.5 - Math.random()).slice(0, normalBrickCount).forEach(c => { 
+                    bricks.push(new Brick(0, c, turn));
+                    newBrickPositions.push(c);
+                });
+                
+                const emptyCols = [...Array(BRICK_COLS).keys()].filter(c => !newBrickPositions.includes(c));
+                if(emptyCols.length > 0) {
+                    if (Math.random() < 0.04) {
+                        const c = emptyCols.splice(Math.floor(Math.random() * emptyCols.length), 1)[0];
+                        const RandomActiveItem = activeItemTypes[Math.floor(Math.random() * activeItemTypes.length)];
+                        powerups.push(new RandomActiveItem(10+c*(BRICK_WIDTH+BRICK_GAP)+BRICK_WIDTH/2,60+BRICK_HEIGHT/2,c,0));
+                    }
+                    if (emptyCols.length > 0) {
+                        const c = emptyCols[Math.floor(Math.random() * emptyCols.length)];
+                        let ChosenBonus;
+                        const specialChance = this.character.specialBonusFactory ? 0.4 : 0.2;
+                        const factory = this.character.specialBonusFactory || specialBonusFactory;
+
+                        if(Math.random() > specialChance) { ChosenBonus = NormalBonus; }
+                        else { ChosenBonus = factory.getRandomBonus(); }
+                        
+                        const bonus = new ChosenBonus(10+c*(BRICK_WIDTH+BRICK_GAP)+BRICK_WIDTH/2,60+BRICK_HEIGHT/2,c,0);
+                        if(this.character instanceof Poisonmancer && bonus instanceof PoisonBonus && Math.random() < 0.5) {
+                            bonus.applyEffect = () => { launchQueue.push('poison', 'normal'); };
+                        }
+                        powerups.push(bonus);
+                    }
+                }
+            }
+        }
+
+        function getScores(mode) {return JSON.parse(localStorage.getItem(`neonScores_${mode}`))||[];}
+        function saveScores(scores, mode) {localStorage.setItem(`neonScores_${mode}`,JSON.stringify(scores));}
+        function addScore(name,score,mode){const s=getScores(mode);s.push({name,score});s.sort((a,b)=>b.score-a.score);saveScores(s.slice(0,5), mode);}
+        function checkHighScore(score,mode){const s=getScores(mode);return s.length<5||score>s[s.length-1].score;}
+        function displayRanking(mode, score){
+            currentRankingMode = mode;
+            rankNormalBtn.classList.toggle('active', mode === 'normal');
+            rankItemBtn.classList.toggle('active', mode === 'item');
+            rankRoguelikeBtn.classList.toggle('active', mode === 'roguelike');
+            const s=getScores(mode);rankingList.innerHTML='';s.forEach((sc,i)=>{const li=document.createElement('li');if(sc.score===score&&sc.justAdded){li.classList.add('current');delete sc.justAdded;}li.innerHTML=`<span class="rank">#${i+1}</span><span class="name">${sc.name}</span><span class="score">${sc.score}</span>`;rankingList.appendChild(li);});saveScores(s, mode);
+        }
+        function showRankingModal(isGameOver,score=0, mode='normal'){
+            modalTitle.textContent=isQuitting?'SAVE SCORE':'GAME OVER';currentScore=score;gameOverContent.classList.toggle('hidden',!isGameOver);scoreSubmitDiv.classList.add('hidden');scoreListDiv.classList.remove('hidden');
+            if(isGameOver){finalScoreSpan.textContent=score;closeModalBtn.classList.add('hidden');restartFromRankingBtn.classList.remove('hidden');menuFromRankingBtn.classList.remove('hidden');if(checkHighScore(score, mode)){scoreSubmitDiv.classList.remove('hidden');scoreListDiv.classList.add('hidden');initialsInput.value='';initialsInput.focus();}else{displayRanking(mode, score);}}
+            else{closeModalBtn.classList.remove('hidden');restartFromRankingBtn.classList.add('hidden');menuFromRankingBtn.classList.add('hidden');displayRanking(mode, score);}
+            rankingModal.classList.remove('hidden');
+        }
+        
+        function applyTurnStartEffects(){const newlyPoisoned=new Set();const poisonedBricks=bricks.filter(b=>b.status.has('poisoned'));poisonedBricks.forEach(poisonedBrick=>{if(!poisonedBrick.status.has('frozen')){poisonedBrick.poisonStacks=(poisonedBrick.poisonStacks||0)+1;poisonedBrick.hit(poisonedBrick.poisonStacks);}const neighbors=[[-1,0],[1,0],[0,-1],[0,1]];neighbors.forEach(n=>{const neighbor=bricks.find(b=>b.row===poisonedBrick.row+n[0]&&b.col===poisonedBrick.col+n[1]);if(neighbor&&!neighbor.status.has('poisoned')&&!neighbor.status.has('steel'))newlyPoisoned.add(neighbor);});});newlyPoisoned.forEach(b=>b.addStatus('poisoned'));bricks=bricks.filter(b=>b.health>0);}
+        function moveBricksAndGenerateNew() {
+            if (gameState !== 'bossBattle') turn++;
+            bricks.forEach(b=>{ if(!b.isStationary) {b.y+=BRICK_HEIGHT+BRICK_GAP;b.row++;} });
+            powerups.forEach(p=>{p.y+=BRICK_HEIGHT+BRICK_GAP; if(p.row!==undefined)p.row++;});
+            
+            if (turn > 0 && turn % 15 === 0 && gameState !== 'bossBattle') {
+                activeBossBattle = new BossBattle();
+                activeBossBattle.start();
+            } else if (gameState !== 'bossBattle') {
+                if(activeGameMode) activeGameMode.generateNewRow();
+            }
+        }
+        function handleGameOver(){gameOver=true;gameState='gameover';skipTurnBtn.classList.add('hidden');pauseBtn.classList.add('hidden');showRankingModal(true,turn, activeGameMode.modeName);}
+        function checkGameOver(){for(let i=bricks.length-1;i>=0;i--){const b=bricks[i];if(b.y+b.height>=660){if(b.status.has('water')){launchQueue.splice(-3);if(launchQueue.length===0)launchQueue.push('normal');bricks.splice(i,1);}else{handleGameOver();return true;}}} return false;}
+        function startGame(mode, character = null){activeGameMode=(mode==='normal')?new NormalMode():(mode==='item')?new ItemMode():new RoguelikeMode(character);if(character)activeCharacter=character;appState='playing';mainUI.classList.remove('hidden');pauseBtn.classList.remove('hidden');resetGame();}
+        function resetGame(){gameState='aiming';gameOver=false;turn=0;launchQueue=['normal'];ballCount=1;balls=[];bricks=[];powerups=[];animations=[];isQuitting=false;activeBossBattle=null;launchPos={x:240,y:670};skipTurnBtn.classList.add('hidden');rankingModal.classList.add('hidden');pauseBtn.classList.remove('hidden');if(activeGameMode)moveBricksAndGenerateNew();}
+        
+        function endTurn(landedX){
+            if(gameState==='waiting')return;
+            gameState='waiting';
+            skipTurnBtn.classList.add('hidden');
+            if (activeCharacter && activeCharacter.applyTurnStartEffect) { activeCharacter.applyTurnStartEffect(); }
+            applyTurnStartEffects();
+            bricks.forEach(b=>{
+                if(b.statusTimers.has('frozen')){
+                    let t=b.statusTimers.get('frozen')-1;
+                    if(t<=0){b.status.delete('frozen');b.statusTimers.delete('frozen');}
+                    else{b.statusTimers.set('frozen',t);}
+                }
+                if(b instanceof WaterBrick)b.processedBalls.clear(); 
+                if(activeBossBattle && b.onTurnEnd) b.onTurnEnd();
+            });
+            ballCount=launchQueue.length; if(ballCount === 0) { launchQueue.push('normal'); ballCount = 1; } 
+            launchPos.x=landedX?Math.max(10,Math.min(470,landedX)):launchPos.x;
+            
+            setTimeout(() => {
+                if (activeBossBattle) { 
+                    if (activeBossBattle.isOver()) {
+                        activeBossBattle = null; 
+                        moveBricksAndGenerateNew();
+                    } else {
+                        activeBossBattle.endTurn();
+                    }
+                } else { 
+                    moveBricksAndGenerateNew();
+                }
+
+                if (!checkGameOver()) gameState = 'aiming';
+            }, 300);
+        }
+
+        function drawStartScreen(){ctx.clearRect(0,0,480,700);ctx.save();ctx.font='36px "Turret Road"';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.shadowColor='#0ff';ctx.shadowBlur=10;ctx.fillText('CHOOSE YOUR MODE',240,280);ctx.strokeStyle='#0ff';ctx.lineWidth=2;ctx.strokeRect(normalModeBtnRect.x,normalModeBtnRect.y,normalModeBtnRect.w,normalModeBtnRect.h);ctx.strokeRect(itemModeBtnRect.x,itemModeBtnRect.y,itemModeBtnRect.w,itemModeBtnRect.h);ctx.strokeRect(roguelikeModeBtnRect.x,roguelikeModeBtnRect.y,roguelikeModeBtnRect.w,roguelikeModeBtnRect.h);ctx.strokeRect(rankingMenuBtnRect.x,rankingMenuBtnRect.y,rankingMenuBtnRect.w,rankingMenuBtnRect.h);ctx.font='28px "Turret Road"';ctx.fillText('NORMAL MODE',240,normalModeBtnRect.y+33);ctx.fillText('ITEM MODE',240,itemModeBtnRect.y+33);ctx.fillText('ROGUE-LIKE', 240, roguelikeModeBtnRect.y + 33); ctx.fillText('RANKING',240,rankingMenuBtnRect.y+33);ctx.restore();}
+        function drawCharacterSelectScreen() {
+            ctx.clearRect(0,0,480,700);ctx.save();
+            ctx.font = '36px "Turret Road"'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.shadowColor = '#0ff'; ctx.shadowBlur = 10;
+            ctx.fillText('CHOOSE YOUR CHARACTER', 240, 180);
+            characters.forEach((char, i) => {
+                const rect = charBtnRects[i];
+                const instance = new char();
+                ctx.strokeStyle = '#0ff'; ctx.lineWidth = 2;
+                ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+                ctx.font = '24px "Turret Road"';
+                ctx.fillText(instance.name, 240, rect.y + 25);
+                ctx.font = '14px "Turret Road"';
+                ctx.fillStyle = '#bbb';
+                ctx.fillText(instance.description, 240, rect.y + 48);
+            });
+            ctx.restore();
+        }
+        function drawLaunchQueueUI() {const firstBallType=launchQueue[0]||'normal';const mainColor=BALL_TYPE_COLORS[firstBallType];ctx.save();ctx.beginPath();ctx.arc(launchPos.x,launchPos.y,7,0,Math.PI*2);ctx.fillStyle=mainColor;ctx.shadowColor=mainColor;ctx.shadowBlur=10;ctx.fill();ctx.closePath();ctx.restore();ctx.font='18px "Turret Road"';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(`x${ballCount}`,launchPos.x,launchPos.y-20);const maxVisible=8;for(let i=1;i<Math.min(launchQueue.length,maxVisible+1);i++){const ballType=launchQueue[i];if(!ballType)continue;const color=BALL_TYPE_COLORS[ballType];const x=launchPos.x+15+i*12;ctx.save();ctx.beginPath();ctx.arc(x,launchPos.y,4,0,Math.PI*2);ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=8;ctx.fill();ctx.closePath();ctx.restore();}}
+        function drawPauseScreen() {
+            ctx.save(); ctx.fillStyle = "rgba(13, 13, 26, 0.8)"; ctx.fillRect(0, 0, 480, 700);
+            ctx.font = '50px "Turret Road"'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.shadowColor = '#0ff'; ctx.shadowBlur = 10;
+            ctx.fillText('PAUSED', 240, 320);
+            ctx.strokeStyle = '#f0f'; ctx.lineWidth = 2; ctx.shadowColor = '#f0f';
+            ctx.strokeRect(quitBtnRect.x, quitBtnRect.y, quitBtnRect.w, quitBtnRect.h);
+            ctx.font = '28px "Turret Road"'; ctx.fillStyle = '#f0f';
+            ctx.fillText('QUIT TO MENU', 240, quitBtnRect.y + 33);
+            ctx.restore();
+        }
+        function drawGame() {
+            ctx.clearRect(0,0,480,700);
+            ctx.save();ctx.strokeStyle='#0ff';ctx.lineWidth=2;ctx.shadowColor='#0ff';ctx.shadowBlur=10;ctx.beginPath();ctx.moveTo(0,50);ctx.lineTo(0,700);ctx.lineTo(480,700);ctx.lineTo(480,50);ctx.stroke();ctx.strokeStyle='#f0f';ctx.shadowColor='#f0f';ctx.beginPath();ctx.moveTo(0,660);ctx.lineTo(480,660);ctx.stroke();ctx.restore();
+            ctx.save();ctx.fillStyle='rgba(0,0,0,0.5)';ctx.fillRect(0,0,480,50);ctx.fillStyle='#fff';ctx.font='24px "Turret Road"';ctx.textAlign='left';ctx.textBaseline='middle';ctx.shadowColor='#0ff';ctx.shadowBlur=5;ctx.fillText(`SCORE: ${turn}`,15,25);ctx.beginPath();ctx.moveTo(0,50);ctx.lineTo(480,50);ctx.strokeStyle='#0ff';ctx.lineWidth=1;ctx.shadowBlur=5;ctx.shadowColor='#0ff';ctx.stroke();ctx.restore();
+            bricks.forEach(b=>b.draw());powerups.forEach(p=>p.draw());balls.forEach(b=>b.draw());animations.forEach(a=>a.draw());
+            if(gameState==='aiming') drawLaunchQueueUI();
+            if(isAiming&&aimEndPos){ctx.save();ctx.beginPath();ctx.moveTo(launchPos.x,launchPos.y);const a=Math.atan2(aimEndPos.y-launchPos.y,aimEndPos.x-launchPos.x);const lineLength=375;ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.strokeStyle='#ff00ff';ctx.shadowColor='#ff00ff';ctx.shadowBlur=10;ctx.lineTo(launchPos.x+lineLength*Math.cos(a),launchPos.y+lineLength*Math.sin(a));ctx.stroke();ctx.restore();}
+            if(isPaused) drawPauseScreen();
+        }
+
+        function update() {
+            if(gameOver || gameState !== 'shooting' || isPaused)return;
+            animations.forEach(a=>a.update());animations=animations.filter(a=>!a.toRemove);
+            let firstLandedX=null, newBalls = [];
+            for(let ballIndex=balls.length-1;ballIndex>=0;ballIndex--){const ball=balls[ballIndex];const steps=5;for(let i=0;i<steps;i++){ball.move(steps);let collided=false;for(let j=bricks.length-1;j>=0;j--){const b=bricks[j];if(b.status.has('water')){if(!b.processedBalls.has(ball)&&ball.x>b.x&&ball.x<b.x+b.width&&ball.y>b.y&&ball.y<b.y+b.height){b.processedBalls.add(ball);if(ball instanceof IceBall){bricks[j]=new Brick(b.row,b.col,5);bricks[j].addStatus('frozen',2);}if(ball instanceof FireBall){ball.toRemove=true;newBalls.push(new Ball(ball.x,ball.y,6,'#fff',BALL_SPEED,Math.atan2(ball.vy,ball.vx)));}}continue;}const dx=ball.x-(b.x+(b.width/2)),dy=ball.y-(b.y+b.height/2);const cW=ball.radius+b.width/2,cH=ball.radius+b.height/2;if(Math.abs(dx)<cW&&Math.abs(dy)<cH){const oX=cW-Math.abs(dx),oY=cH-Math.abs(dy);if(oX>=oY){ball.y+=(dy>0?oY:-oY);ball.vy*=-1;}else{ball.x+=(dx>0?oX:-oX);ball.vx*=-1;}let damage=ball.damage;if(ball instanceof FireBall&&b.status.has('steel'))damage=3;if(b.hit(damage, ball)){if(b.isBossComponent) { b.onDeath(); } bricks.splice(j,1);}ball.onHit(b);collided=true;break;}}if(collided)break;}ball.checkWallCollision();for(let i=powerups.length-1;i>=0;i--){const p=powerups[i];let collision=false;if(p instanceof ActiveItem){const halfSize=p.size/2;if(ball.x+ball.radius>p.x-halfSize&&ball.x-ball.radius<p.x+halfSize&&ball.y+ball.radius>p.y-halfSize&&ball.y-ball.radius<p.y+halfSize){collision=true;}}else{if(Math.hypot(ball.x-p.x,ball.y-p.y)<ball.radius+p.radius){collision=true;}}if(collision){p.applyEffect();powerups.splice(i,1);}}if(ball.y+ball.radius>700){if(firstLandedX===null)firstLandedX=ball.x;ball.toRemove=true;}}
+            balls=balls.filter(b=>!b.toRemove).concat(newBalls);
+            if(balls.length===0&&!ballsAreLaunching)endTurn(firstLandedX);
+        }
+
+        function returnToMenu() { appState = 'start'; mainUI.classList.add('hidden'); skipTurnBtn.classList.add('hidden'); pauseBtn.classList.add('hidden'); isPaused = false; activeGameMode = null; rankingModal.classList.add('hidden'); }
+        function gameLoop(){if(!rankingModal.classList.contains('hidden')){drawGame();}else if(appState==='start'){drawStartScreen();} else if (appState === 'characterSelect') { drawCharacterSelectScreen(); } else if(appState==='playing'&&!gameOver){if(!isPaused)update();drawGame();}requestAnimationFrame(gameLoop);}
+        
+        canvas.addEventListener('click',e=>{
+            if(appState==='start'){const r=canvas.getBoundingClientRect(),mX=e.clientX-r.left,mY=e.clientY-r.top;if(mX>normalModeBtnRect.x&&mX<normalModeBtnRect.x+normalModeBtnRect.w&&mY>normalModeBtnRect.y&&mY<normalModeBtnRect.y+normalModeBtnRect.h){startGame('normal');}if(mX>itemModeBtnRect.x&&mX<itemModeBtnRect.x+itemModeBtnRect.w&&mY>itemModeBtnRect.y&&mY<itemModeBtnRect.y+itemModeBtnRect.h){startGame('item');} if(mX>roguelikeModeBtnRect.x&&mX<roguelikeModeBtnRect.x+roguelikeModeBtnRect.w&&mY>roguelikeModeBtnRect.y&&mY<roguelikeModeBtnRect.y+roguelikeModeBtnRect.h){appState='characterSelect';} if(mX>rankingMenuBtnRect.x&&mX<rankingMenuBtnRect.x+rankingMenuBtnRect.w&&mY>rankingMenuBtnRect.y&&mY<rankingMenuBtnRect.y+rankingMenuBtnRect.h){showRankingModal(false,0,'normal');}}
+            else if(appState === 'characterSelect'){const r=canvas.getBoundingClientRect(),mX=e.clientX-r.left,mY=e.clientY-r.top;charBtnRects.forEach((rect, i) => {if (mX > rect.x && mX < rect.x + rect.w && mY > rect.y && mY < rect.y + rect.h) {startGame('roguelike', new characters[i]());}});}
+            else if(isPaused){const r=canvas.getBoundingClientRect(),mX=e.clientX-r.left,mY=e.clientY-r.top;if(mX>quitBtnRect.x&&mX<quitBtnRect.x+quitBtnRect.w&&mY>quitBtnRect.y&&mY<quitBtnRect.y+quitBtnRect.h){ isQuitting = true; isPaused = false; handleGameOver(); }}
+        });
+        canvas.addEventListener('mousedown',e=>{if(appState!=='playing'||gameState!=='aiming'||isPaused)return;isAiming=true;const r=canvas.getBoundingClientRect();aimEndPos={x:e.clientX-r.left,y:e.clientY-r.top};});
+        canvas.addEventListener('mousemove',e=>{if(appState!=='playing'||!isAiming||gameState!=='aiming'||isPaused)return;const r=canvas.getBoundingClientRect();aimEndPos={x:e.clientX-r.left,y:e.clientY-r.top};});
+        canvas.addEventListener('mouseup',e=>{if(appState!=='playing'||!isAiming||gameState!=='aiming'||isPaused)return;const r=canvas.getBoundingClientRect(),finalAim={x:e.clientX-r.left,y:e.clientY-r.top};isAiming=false;aimEndPos=null;const a=Math.atan2(finalAim.y-launchPos.y,finalAim.x-launchPos.x);if(a*180/Math.PI>-170&&a*180/Math.PI<-10){gameState='shooting';skipTurnBtn.classList.remove('hidden');let launched=0;ballsAreLaunching=true;if(launchInterval)clearInterval(launchInterval);launchInterval=setInterval(()=>{if(launched<ballCount){const ballType=launchQueue[launched]||'normal';let newBall;const speed=BALL_SPEED;switch(ballType){case 'ice':newBall=new IceBall(launchPos.x,launchPos.y,speed,a);break;case 'fire':newBall=new FireBall(launchPos.x,launchPos.y,speed,a);break;case 'poison':newBall=new PoisonBall(launchPos.x,launchPos.y,speed,a);break;case 'stone':newBall=new StoneBall(launchPos.x,launchPos.y,speed,a);break;case 'bomb':newBall=new BombBall(launchPos.x,launchPos.y,speed,a);break;default:newBall=new Ball(launchPos.x,launchPos.y,6,'#fff',speed,a);}balls.push(newBall);launched++;}else{clearInterval(launchInterval);launchInterval=null;ballsAreLaunching=false;}},80);}});
+        window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r')resetGame();});
+        skipTurnBtn.addEventListener('click',()=>{if(gameState!=='shooting'||isPaused)return;balls=[];if(launchInterval)clearInterval(launchInterval);launchInterval=null;ballsAreLaunching=false;endTurn(null);});
+        pauseBtn.addEventListener('click', () => { if(appState === 'playing' && !gameOver) isPaused = !isPaused; });
+        restartBtn.addEventListener('click',()=>{if(activeGameMode)resetGame();});
+        rankingBtn.addEventListener('click',()=>showRankingModal(false, 0, activeGameMode.modeName));
+        closeModalBtn.addEventListener('click',()=>{if(isQuitting){returnToMenu();}else{rankingModal.classList.add('hidden');}});
+        restartFromRankingBtn.addEventListener('click', () => { rankingModal.classList.add('hidden'); resetGame(); });
+        menuFromRankingBtn.addEventListener('click', () => { rankingModal.classList.add('hidden'); returnToMenu(); });
+        submitScoreBtn.addEventListener('click',()=>{const name=initialsInput.value.trim().toUpperCase()||'AAA';addScore(name,currentScore,activeGameMode.modeName);const scores=getScores(activeGameMode.modeName),current=scores.find(s=>s.score===currentScore&&s.name===name);if(current)current.justAdded=true;saveScores(scores,activeGameMode.modeName);if(isQuitting){returnToMenu();}else{scoreSubmitDiv.classList.add('hidden');scoreListDiv.classList.remove('hidden');displayRanking(activeGameMode.modeName, currentScore);}});
+        initialsInput.addEventListener('keydown',e=>{if(e.key==='Enter')submitScoreBtn.click();});
+        rankNormalBtn.addEventListener('click', () => displayRanking('normal'));
+        rankItemBtn.addEventListener('click', () => displayRanking('item'));
+        rankRoguelikeBtn.addEventListener('click', () => displayRanking('roguelike'));
+
+        gameLoop();
+    </script>
+</body>
+</html>
